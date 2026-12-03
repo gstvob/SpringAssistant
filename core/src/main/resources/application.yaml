@@ -1,3 +1,7 @@
+# TODOs
+# - applications separados para dev, e prod
+# - applications separados para ollama e OpenAI
+
 spring:
   application:
     name: core
@@ -13,5 +17,12 @@ spring:
     url: jdbc:postgresql://localhost:5432/rag
     username: rag
     password: rag
-  jpa.hibernate.ddl-auto: update
-  jpa.show-sql: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  flyway:
+    enabled: true
+    locations:
+    - classpath:db/migration
+    clean-disabled: false # Lembrar de desativar isso em prod que é pra permitir dar clear no banco basicamente
