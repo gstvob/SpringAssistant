@@ -1,13 +1,5 @@
 #!make
 include .env
-.EXPORT_ALL_VARIABLES:
-RED=\033[0;31m
-YELLOW=\033[1;33m
-GREEN=\033[0;32m
-NC=\033[0m # No Color
-
-# Declare all non-file targets as phony (commands that are not files)
-.PHONY: help clean run rl logs
 
 _DOCKER_COMPOSE_FILE=docker-compose.yml
 DOCKER_COMPOSE=docker compose -f $(_DOCKER_COMPOSE_FILE)

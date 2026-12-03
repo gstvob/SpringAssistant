@@ -1,3 +1,17 @@
 spring:
   application:
     name: core
+  ai:
+    model:
+      chat: ollama
+      embedding: ollama
+    ollama:
+      base-url: http://localhost:11434
+      chat.model: qwen3:4b
+      embedding.model: nomic-embed-text
+  datasource:
+    url: jdbc:postgresql://localhost:5432/rag
+    username: rag
+    password: rag
+  jpa.hibernate.ddl-auto: update
+  jpa.show-sql: true

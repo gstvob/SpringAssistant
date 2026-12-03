@@ -17,6 +17,8 @@ services:
 
   app:
     build: ./core
+    profiles:
+      - full
     depends_on:
       db:
         condition: service_healthy
