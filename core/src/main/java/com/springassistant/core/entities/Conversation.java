@@ -18,7 +18,6 @@ public class Conversation {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    // TODO - Make this unique
     @Column (nullable = false)
     private UUID clientId;
 

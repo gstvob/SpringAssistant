@@ -13,7 +13,7 @@ clean:
 	@$( $(shell docker ps -a -q --filter="name=$(PROJECT_NAME)") | docker rm )
 	@$( $(shell docker images -q --filter="reference=*$(PROJECT_NAME)*") | docker rmi )
 
-run:
+run-db:
 	@${DOCKER_COMPOSE} build
 	@${DOCKER_COMPOSE} up -d
 
@@ -21,5 +21,5 @@ logs:
 	@${DOCKER_COMPOSE} logs -f -t
 
 rl:
-	$(MAKE) run
+	$(MAKE) run-db
 	$(MAKE) logs

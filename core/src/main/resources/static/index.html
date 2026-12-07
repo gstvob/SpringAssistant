@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spring Assistant</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --text: #1d2330;
+    --muted: #68707f;
+    --line: #dfe3ea;
+    --accent: #2f5fd0;
+    --accent-text: #ffffff;
+    --user-bg: #e6edfb;
+    --assistant-bg: #ffffff;
+    --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d;
+      --panel: #1b1f27;
+      --text: #e6e9ef;
+      --muted: #9099a8;
+      --line: #2c323d;
+      --accent: #6c8ff0;
+      --accent-text: #0f1420;
+      --user-bg: #25304a;
+      --assistant-bg: #1b1f27;
+      --error: #f2837b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* sidebar */
+  aside {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    min-height: 0;
+  }
+  aside header { padding: 16px; border-bottom: 1px solid var(--line); }
+  #new-chat {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #new-chat:hover { background: var(--accent); color: var(--accent-text); }
+  #list { flex: 1; overflow-y: auto; padding: 8px; margin: 0; list-style: none; }
+  #list li button {
+    display: block;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  #list li button:hover { background: var(--bg); }
+  #list li.active button { background: var(--user-bg); font-weight: 600; }
+  .empty-list { padding: 12px; color: var(--muted); font-size: 13px; }
+
+  /* main */
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #messages { flex: 1; overflow-y: auto; padding: 24px 16px; }
+  .col { max-width: 760px; margin: 0 auto; }
+  .hint { color: var(--muted); text-align: center; margin-top: 18vh; }
+  .msg {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+  }
+  .msg.user { background: var(--user-bg); margin-left: 12%; white-space: pre-wrap; }
+  .msg.assistant { background: var(--assistant-bg); margin-right: 12%; }
+  .msg.pending { color: var(--muted); font-style: italic; }
+  .msg.error { color: var(--error); border-color: var(--error); }
+  .msg > :first-child { margin-top: 0; }
+  .msg > :last-child { margin-bottom: 0; }
+  .msg pre {
+    padding: 10px;
+    border-radius: 6px;
+    background: var(--bg);
+    overflow-x: auto;
+  }
+  .msg code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  .sources { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+
+  /* composer */
+  form { border-top: 1px solid var(--line); background: var(--panel); padding: 12px 16px; }
+  form .col { display: flex; gap: 8px; align-items: flex-end; }
+  textarea {
+    flex: 1;
+    max-height: 160px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    resize: none;
+  }
+  #send {
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #send:disabled { opacity: .5; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (max-width: 720px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 34vh; }
+    .msg.user { margin-left: 0; }
+    .msg.assistant { margin-right: 0; }
+  }
+</style>
+</head>
+<body>
+  <aside>
+    <header><button id="new-chat" type="button">New chat</button></header>
+    <ul id="list"></ul>
+  </aside>
+
+  <main>
+    <div id="messages"><div class="col" id="thread"></div></div>
+    <form id="form">
+      <div class="col">
+        <textarea id="input" rows="1" placeholder="Ask something (Enter to send, Shift+Enter for a new line)" maxlength="2000"></textarea>
+        <button id="send" type="submit">Send</button>
+      </div>
+    </form>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <script>
+    // ---- identity: anonymous id stored in this browser ----
+    function getClientId() {
+      try {
+        let id = localStorage.getItem("clientId");
+        if (!id) {
+          id = crypto.randomUUID();
+          localStorage.setItem("clientId", id);
+        }
+        return id;
+      } catch (e) {
+        return crypto.randomUUID(); // storage blocked: id lasts until reload
+      }
+    }
+    const clientId = getClientId();
+
+    // ---- state and elements ----
+    let currentId = null;
+    let busy = false;
+    const $list = document.getElementById("list");
+    const $thread = document.getElementById("thread");
+    const $scroll = document.getElementById("messages");
+    const $form = document.getElementById("form");
+    const $input = document.getElementById("input");
+    const $send = document.getElementById("send");
+
+    // ---- API helper ----
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Id": clientId,
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error("HTTP " + res.status + (text ? ": " + text.slice(0, 200) : ""));
+      }
+      return res.json();
+    }
+
+    // ---- rendering ----
+    function renderMarkdown(text) {
+      if (window.marked && window.DOMPurify) {
+        return DOMPurify.sanitize(marked.parse(text));
+      }
+      const d = document.createElement("div");
+      d.textContent = text;
+      return d.innerHTML;
+    }
+
+    function addMessage(role, content, opts = {}) {
+      const el = document.createElement("div");
+      el.className = "msg " + role + (opts.cls ? " " + opts.cls : "");
+      if (role === "assistant" && !opts.cls) {
+        el.innerHTML = renderMarkdown(content);
+        if (opts.sources && opts.sources.length) {
+          const s = document.createElement("div");
+          s.className = "sources";
+          s.textContent = "Sources: " + opts.sources
+            .map(x => x.section ? x.file + " (" + x.section + ")" : x.file)
+            .join(", ");
+          el.appendChild(s);
+        }
+      } else {
+        el.textContent = content;
+      }
+      $thread.appendChild(el);
+      $scroll.scrollTop = $scroll.scrollHeight;
+      return el;
+    }
+
+    function showEmptyHint() {
+      $thread.innerHTML = '<p class="hint">Start a conversation by asking something below.</p>';
+    }
+
+    async function loadConversations() {
+      try {
+        const conversations = await api("/conversations");
+        $list.innerHTML = "";
+        if (!conversations.length) {
+          $list.innerHTML = '<li class="empty-list">No conversations yet.</li>';
+          return;
+        }
+        console.log(conversations);
+        for (const c of conversations) {
+          console.log(c);
+          const li = document.createElement("li");
+          if (c.id === currentId) li.className = "active";
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = c.title || "Untitled";
+          b.title = c.title || "";
+          b.onclick = () => openConversation(c.id);
+          li.appendChild(b);
+          $list.appendChild(li);
+        }
+      } catch (e) {
+        $list.innerHTML = '<li class="empty-list">Could not load conversations.</li>';
+      }
+    }
+
+    async function openConversation(id) {
+      if (busy) return;
+      currentId = id;
+      $thread.innerHTML = "";
+      try {
+        const messages = await api("/conversations/" + id + "/messages");
+        messages.forEach(m =>
+          addMessage(String(m.role).toLowerCase(), m.content, { sources: m.sources }));
+      } catch (e) {
+        addMessage("assistant", "Could not load this conversation. " + e.message, { cls: "error" });
+      }
+      loadConversations();
+    }
+
+    function newChat() {
+      if (busy) return;
+      currentId = null;
+      showEmptyHint();
+      loadConversations();
+      $input.focus();
+    }
+
+    // ---- sending ----
+    async function send(message) {
+      busy = true;
+      $send.disabled = true;
+      if ($thread.querySelector(".hint")) $thread.innerHTML = "";
+      addMessage("user", message);
+      const pending = addMessage("assistant", "Thinking...", { cls: "pending" });
+
+      try {
+        const data = await api("/chat", {
+          method: "POST",
+          body: JSON.stringify({ conversationId: currentId, message })
+        });
+        if (data.conversationId) currentId = data.conversationId;
+        pending.remove();
+        addMessage("assistant", data.message);
+      } catch (e) {
+        pending.className = "msg assistant error";
+        pending.textContent = "The request failed. Check that the backend and Ollama are running. (" + e.message + ")";
+      } finally {
+        busy = false;
+        $send.disabled = false;
+        $input.focus();
+        loadConversations();
+      }
+    }
+
+    $form.addEventListener("submit", e => {
+      e.preventDefault();
+      const q = $input.value.trim();
+      if (!q || busy) return;
+      $input.value = "";
+      $input.style.height = "auto";
+      send(q);
+    });
+
+    $input.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        $form.requestSubmit();
+      }
+    });
+
+    $input.addEventListener("input", () => {
+      $input.style.height = "auto";
+      $input.style.height = Math.min($input.scrollHeight, 160) + "px";
+    });
+
+    document.getElementById("new-chat").addEventListener("click", newChat);
+
+    // ---- start ----
+    showEmptyHint();
+    loadConversations();
+  </script>
+</body>
+</html>
