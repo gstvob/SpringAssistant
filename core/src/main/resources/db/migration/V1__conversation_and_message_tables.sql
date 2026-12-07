@@ -12,7 +12,6 @@ CREATE TABLE message (
     conversation_id  uuid NOT NULL REFERENCES conversation(id) ON DELETE CASCADE,
     role             text NOT NULL,
     content          text NOT NULL,
-    sources          jsonb,
     created_at       timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON message (conversation_id, created_at);

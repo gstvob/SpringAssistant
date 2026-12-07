@@ -248,9 +248,7 @@
           $list.innerHTML = '<li class="empty-list">No conversations yet.</li>';
           return;
         }
-        console.log(conversations);
         for (const c of conversations) {
-          console.log(c);
           const li = document.createElement("li");
           if (c.id === currentId) li.className = "active";
           const b = document.createElement("button");

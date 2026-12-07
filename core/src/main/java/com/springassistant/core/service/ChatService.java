@@ -9,24 +9,31 @@ import com.springassistant.core.repository.MessageRepository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
 
 
 @Service 
 public class ChatService {
+    
     private final MessageRepository messageRepository;
     private final ConversationRepository conversationRepository;
     private final ChatClient chatClient;
+    private final VectorStore vectorStore;
 
-    public ChatService(ChatClient.Builder chatBuilder, ConversationRepository conversationRepository, MessageRepository messageRepository) {
+    public ChatService(ChatClient.Builder chatBuilder, ConversationRepository conversationRepository, MessageRepository messageRepository, VectorStore vectorStore) {
         chatClient = chatBuilder.build();
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
+        this.vectorStore = vectorStore;
     }
 
     private List<org.springframework.ai.chat.messages.Message> toPromptMessages(List<Message> history) {
@@ -36,6 +43,24 @@ public class ChatService {
                                 ? new UserMessage(m.getContent())
                                 : new AssistantMessage(m.getContent()))
                 .toList();
+    }
+
+    private String createContext(String message) {
+
+        List<Document> relevant = vectorStore.similaritySearch(message);
+        String context = relevant.stream()
+                .map(doc -> doc.getText())
+                .collect(Collectors.joining("\n\n---\n\n"));
+        String systemPrompt = """
+                You are a helpful assistant that answers questions about Spring Framework.
+                Use ONLY the following context to answer. If the context doesn't contain 
+                the answer, say you don't have that information.
+                
+                Context:
+                %s
+                """.formatted(context);
+
+        return systemPrompt;
     }
 
     public ChatReply chatAi(String message, String clientId, Optional<String> conversationId) {
@@ -48,9 +73,11 @@ public class ChatService {
         var convo = conversationId.isPresent() ? conversationRepository.getReferenceById(UUID.fromString(conversationId.get())) :
                                                         conversationRepository.save(new Conversation(UUID.fromString(clientId), message.substring(0, 10)));
 
+
+        String systemPrompt = createContext(message);
         List<org.springframework.ai.chat.messages.Message> messages = toPromptMessages(messageRepository.findTop10ByConversationIdOrderByCreatedAtDesc(convo.getId()));
         ChatResponse chatResponse = this.chatClient
-                                        .prompt("You are a learning assistant that will help the user learn Java and Spring boot")
+                                        .prompt(systemPrompt)
                                         .messages(messages.reversed())
                                         .user(message).call().chatResponse();
         String aiResponse = chatResponse.getResult().getOutput().getText();

@@ -12,7 +12,14 @@ spring:
     ollama:
       base-url: http://localhost:11434
       chat.model: qwen3:4b
-      embedding.model: nomic-embed-text
+      embedding.model: nomic-embed-text    
+    vectorstore:
+      pgvector:
+        initialize-schema: false
+        table-name: document_chunk
+        dimensions: 768
+        distance-type: COSINE_DISTANCE
+        index-type: HNSW
   datasource:
     url: jdbc:postgresql://localhost:5432/rag
     username: rag
